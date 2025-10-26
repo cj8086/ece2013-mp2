@@ -74,6 +74,81 @@ class ultimateTicTacToe:
             + "\n"
         )
 
+    def get_local_board(self, board_idx):
+        """
+        Retrieves the local board with the given index.
+
+        Args:
+            board_idx (int): Index of the local board (0-8)
+
+        Returns:
+            list: 3x3 list representing the local board
+        """
+        start_row, start_col = self.globalIdx[board_idx]
+        local = []
+        for i in range(3):
+            local.append(self.board[start_row + i][start_col : start_col + 3].copy())
+        return local
+
+    def set_local_board(self, board_idx, local_board):
+        """
+        Updates the global board with values from a local board.
+
+        Args:
+            board_idx (int): Index of the local board (0-8)
+            local_board (list): 3x3 list representing the local board
+        """
+        start_row, start_col = self.globalIdx[board_idx]
+        for i in range(3):
+            for j in range(3):
+                self.board[start_row + i][start_col + j] = local_board[i][j]
+
+    def is_local_board_full(self, board_idx):
+        """
+        Checks if a local board has no empty spaces.
+
+        Args:
+            board_idx (int): Index of the local board (0-8)
+
+        Returns:
+            bool: True if full, False otherwise
+        """
+        local = self.get_local_board(board_idx)
+        for row in local:
+            if "_" in row:
+                return False
+        return True
+
+    def check_local_winner(self, board_idx):
+        """
+        Checks if there's a winner in the specified local board.
+
+        Args:
+            board_idx (int): Index of the local board (0-8)
+
+        Returns:
+            str: "X" if maxPlayer wins, "O" if minPlayer wins, None otherwise
+        """
+        local = self.get_local_board(board_idx)
+
+        # Check rows
+        for row in local:
+            if row[0] == row[1] == row[2] != "_":
+                return row[0]
+
+        # Check columns
+        for col in range(3):
+            if local[0][col] == local[1][col] == local[2][col] != "_":
+                return local[0][col]
+
+        # Check diagonals
+        if local[0][0] == local[1][1] == local[2][2] != "_":
+            return local[0][0]
+        if local[0][2] == local[1][1] == local[2][0] != "_":
+            return local[0][2]
+
+        return None
+
     def evaluatePredefined(self, isMax):
         """
         This function implements the evaluation function for ultimate tic tac toe for predefined agent.
@@ -83,8 +158,68 @@ class ultimateTicTacToe:
         output:
         score(float): estimated utility score for maxPlayer or minPlayer
         """
-        # YOUR CODE HERE
+        # Check for immediate win
+        for idx in range(9):
+            winner = self.check_local_winner(idx)
+            if winner == self.maxPlayer:
+                return self.winnerMaxUtility if isMax else -self.winnerMaxUtility
+            if winner == self.minPlayer:
+                return self.winnerMinUtility if isMax else -self.winnerMinUtility
+
+        player = self.maxPlayer if isMax else self.minPlayer
+        opponent = self.minPlayer if isMax else self.maxPlayer
         score = 0
+
+        # Second rule: two-in-a-row and prevention
+        two_in_row = 0
+        prevention = 0
+
+        # Check all lines in all local boards
+        lines = [
+            [(0, 0), (0, 1), (0, 2)],  # rows
+            [(1, 0), (1, 1), (1, 2)],
+            [(2, 0), (2, 1), (2, 2)],
+            [(0, 0), (1, 0), (2, 0)],  # columns
+            [(0, 1), (1, 1), (2, 1)],
+            [(0, 2), (1, 2), (2, 2)],
+            [(0, 0), (1, 1), (2, 2)],  # diagonals
+            [(0, 2), (1, 1), (2, 0)],
+        ]
+
+        for board_idx in range(9):
+            local = self.get_local_board(board_idx)
+            for line in lines:
+                cells = [local[r][c] for r, c in line]
+
+                # Count unblocked two-in-a-row for current player
+                if cells.count(player) == 2 and cells.count("_") == 1:
+                    two_in_row += 1
+
+                # Count prevention of opponent's two-in-a-row
+                if cells.count(opponent) == 2 and cells.count(player) == 1:
+                    prevention += 1
+
+        # Apply weights based on player type
+        if isMax:
+            score += two_in_row * self.twoInARowMaxUtility
+            score += prevention * self.preventThreeInARowMaxUtility
+        else:
+            score += two_in_row * self.twoInARowMinUtility
+            score += prevention * self.preventThreeInARowMinUtility
+
+        # Third rule: corner control
+        corners = [(0, 0), (0, 2), (2, 0), (2, 2)]
+        corner_count = 0
+        for board_idx in range(9):
+            start_row, start_col = self.globalIdx[board_idx]
+            for r, c in corners:
+                if self.board[start_row + r][start_col + c] == player:
+                    corner_count += 1
+
+        score += corner_count * (
+            self.cornerMaxUtility if isMax else self.cornerMinUtility
+        )
+
         return score
 
     def evaluateDesigned(self, isMax):
@@ -96,8 +231,73 @@ class ultimateTicTacToe:
         output:
         score(float): estimated utility score for maxPlayer or minPlayer
         """
-        # YOUR CODE HERE
+        # Enhanced evaluation with improved defensive capabilities and position control
+        player = self.maxPlayer if isMax else self.minPlayer
+        opponent = self.minPlayer if isMax else self.maxPlayer
         score = 0
+
+        # Check for immediate win (higher priority)
+        for idx in range(9):
+            winner = self.check_local_winner(idx)
+            if winner == self.maxPlayer:
+                return 20000 if isMax else -20000
+            if winner == self.minPlayer:
+                return -20000 if isMax else 20000
+
+        # Offensive and defensive factors
+        offensive_two = 0
+        defensive_blocks = 0
+        center_control = 0
+        edge_control = 0
+
+        lines = [
+            [(0, 0), (0, 1), (0, 2)],
+            [(1, 0), (1, 1), (1, 2)],
+            [(2, 0), (2, 1), (2, 2)],
+            [(0, 0), (1, 0), (2, 0)],
+            [(0, 1), (1, 1), (2, 1)],
+            [(0, 2), (1, 2), (2, 2)],
+            [(0, 0), (1, 1), (2, 2)],
+            [(0, 2), (1, 1), (2, 0)],
+        ]
+
+        for board_idx in range(9):
+            local = self.get_local_board(board_idx)
+
+            # Check lines for offensive and defensive opportunities
+            for line in lines:
+                cells = [local[r][c] for r, c in line]
+
+                # Offensive two-in-a-row
+                if cells.count(player) == 2 and cells.count("_") == 1:
+                    offensive_two += 1
+
+                # Defensive blocks (higher priority than offense)
+                if cells.count(opponent) == 2 and cells.count("_") == 1:
+                    defensive_blocks += 1
+
+            # Center control (important strategic positions)
+            if local[1][1] == player:
+                center_control += 1
+
+            # Edge control (secondary strategic positions)
+            edges = [(0, 1), (1, 0), (1, 2), (2, 1)]
+            for r, c in edges:
+                if local[r][c] == player:
+                    edge_control += 1
+
+        # Weight assignment with defensive priority
+        if isMax:
+            score += defensive_blocks * 700  # Higher weight to blocking
+            score += offensive_two * 500
+            score += center_control * 60
+            score += edge_control * 30
+        else:
+            score -= defensive_blocks * 700
+            score -= offensive_two * 500
+            score -= center_control * 60
+            score -= edge_control * 30
+
         return score
 
     def checkMovesLeft(self):
@@ -107,9 +307,10 @@ class ultimateTicTacToe:
         movesLeft(bool): boolean variable indicates whether any legal move remains
                         on the board.
         """
-        # YOUR CODE HERE
-        movesLeft = True
-        return movesLeft
+        for row in self.board:
+            if "_" in row:
+                return True
+        return False
 
     def checkWinner(self):
         # Return termimnal node status for maximizer player 1-win,0-tie,-1-lose
@@ -120,9 +321,80 @@ class ultimateTicTacToe:
                      Return 1 if maxPlayer is the winner.
                      Return -1 if miniPlayer is the winner.
         """
-        # YOUR CODE HERE
-        winner = 0
+        for idx in range(9):
+            winner = self.check_local_winner(idx)
+            if winner == self.maxPlayer:
+                return 1
+            if winner == self.minPlayer:
+                return -1
         return 0
+
+    def get_legal_moves(self, curr_board_idx):
+        """
+        Returns all legal moves for the current board index.
+
+        Args:
+            curr_board_idx (int): Current local board index
+
+        Returns:
+            list: List of (board_idx, local_row, local_col) tuples representing legal moves
+        """
+        moves = []
+
+        # First move can be anywhere
+        if curr_board_idx is None:
+            for board_idx in range(9):
+                if not self.is_local_board_full(board_idx):
+                    start_row, start_col = self.globalIdx[board_idx]
+                    for i in range(3):
+                        for j in range(3):
+                            if self.board[start_row + i][start_col + j] == "_":
+                                moves.append((board_idx, i, j))
+            return moves
+
+        # Check if current board is playable
+        if not self.is_local_board_full(curr_board_idx):
+            start_row, start_col = self.globalIdx[curr_board_idx]
+            for i in range(3):
+                for j in range(3):
+                    if self.board[start_row + i][start_col + j] == "_":
+                        moves.append((curr_board_idx, i, j))
+            return moves
+
+        # If current board is full, play anywhere else
+        for board_idx in range(9):
+            if board_idx != curr_board_idx and not self.is_local_board_full(board_idx):
+                start_row, start_col = self.globalIdx[board_idx]
+                for i in range(3):
+                    for j in range(3):
+                        if self.board[start_row + i][start_col + j] == "_":
+                            moves.append((board_idx, i, j))
+        return moves
+
+    def make_move(self, board_idx, local_row, local_col, player):
+        """
+        Makes a move on the board.
+
+        Args:
+            board_idx (int): Index of the local board
+            local_row (int): Row within the local board (0-2)
+            local_col (int): Column within the local board (0-2)
+            player (str): "X" or "O"
+        """
+        start_row, start_col = self.globalIdx[board_idx]
+        self.board[start_row + local_row][start_col + local_col] = player
+
+    def undo_move(self, board_idx, local_row, local_col):
+        """
+        Undoes a move on the board (sets to empty).
+
+        Args:
+            board_idx (int): Index of the local board
+            local_row (int): Row within the local board (0-2)
+            local_col (int): Column within the local board (0-2)
+        """
+        start_row, start_col = self.globalIdx[board_idx]
+        self.board[start_row + local_row][start_col + local_col] = "_"
 
     def alphabeta(self, depth, currBoardIdx, alpha, beta, isMax):
         """
@@ -137,9 +409,55 @@ class ultimateTicTacToe:
         output:
         bestValue(float):the bestValue that current player may have
         """
-        # YOUR CODE HERE
-        bestValue = 0.0
-        return bestValue
+        self.expandedNodes += 1
+
+        # Check terminal conditions
+        winner = self.checkWinner()
+        if winner != 0:
+            return self.winnerMaxUtility if winner == 1 else self.winnerMinUtility
+        if depth == 0 or not self.checkMovesLeft():
+            return self.evaluatePredefined(isMax)
+
+        legal_moves = self.get_legal_moves(currBoardIdx)
+        if not legal_moves:
+            return 0  # Tie
+
+        if isMax:
+            max_val = -inf
+            for move in legal_moves:
+                board_idx, local_row, local_col = move
+                self.make_move(board_idx, local_row, local_col, self.maxPlayer)
+                next_board = (
+                    local_row * 3 + local_col
+                )  # Calculate next board from local move
+                val = self.alphabeta(depth - 1, next_board, alpha, beta, False)
+                self.undo_move(board_idx, local_row, local_col)
+
+                if val > max_val:
+                    max_val = val
+                if max_val > alpha:
+                    alpha = max_val
+                if beta <= alpha:
+                    break  # Beta cutoff
+            return max_val
+        else:
+            min_val = inf
+            for move in legal_moves:
+                board_idx, local_row, local_col = move
+                self.make_move(board_idx, local_row, local_col, self.minPlayer)
+                next_board = (
+                    local_row * 3 + local_col
+                )  # Calculate next board from local move
+                val = self.alphabeta(depth - 1, next_board, alpha, beta, True)
+                self.undo_move(board_idx, local_row, local_col)
+
+                if val < min_val:
+                    min_val = val
+                if min_val < beta:
+                    beta = min_val
+                if beta <= alpha:
+                    break  # Alpha cutoff
+            return min_val
 
     def minimax(self, depth, currBoardIdx, isMax):
         """
@@ -147,16 +465,91 @@ class ultimateTicTacToe:
         input args:
         depth(int): current depth level
         currBoardIdx(int): current local board index
-        alpha(float): alpha value
-        beta(float): beta value
         isMax(bool):boolean variable indicates whether it's maxPlayer or minPlayer.
                      True for maxPlayer, False for minPlayer
         output:
         bestValue(float):the bestValue that current player may have
         """
-        # YOUR CODE HERE
-        bestValue = 0.0
-        return bestValue
+        self.expandedNodes += 1
+
+        # Check terminal conditions
+        winner = self.checkWinner()
+        if winner != 0:
+            return self.winnerMaxUtility if winner == 1 else self.winnerMinUtility
+        if depth == 0 or not self.checkMovesLeft():
+            return self.evaluatePredefined(isMax)
+
+        legal_moves = self.get_legal_moves(currBoardIdx)
+        if not legal_moves:
+            return 0  # Tie
+
+        if isMax:
+            max_val = -inf
+            for move in legal_moves:
+                board_idx, local_row, local_col = move
+                self.make_move(board_idx, local_row, local_col, self.maxPlayer)
+                next_board = (
+                    local_row * 3 + local_col
+                )  # Calculate next board from local move
+                val = self.minimax(depth - 1, next_board, False)
+                self.undo_move(board_idx, local_row, local_col)
+
+                if val > max_val:
+                    max_val = val
+            return max_val
+        else:
+            min_val = inf
+            for move in legal_moves:
+                board_idx, local_row, local_col = move
+                self.make_move(board_idx, local_row, local_col, self.minPlayer)
+                next_board = (
+                    local_row * 3 + local_col
+                )  # Calculate next board from local move
+                val = self.minimax(depth - 1, next_board, True)
+                self.undo_move(board_idx, local_row, local_col)
+
+                if val < min_val:
+                    min_val = val
+            return min_val
+
+    def get_best_move(self, curr_board_idx, is_max, use_minimax):
+        """
+        Finds the best move using either minimax or alpha-beta.
+
+        Args:
+            curr_board_idx (int): Current local board index
+            is_max (bool): True for max player, False for min player
+            use_minimax (bool): True to use minimax, False for alpha-beta
+
+        Returns:
+            tuple: (best_move, best_value, expanded_nodes)
+        """
+        legal_moves = self.get_legal_moves(curr_board_idx)
+        best_val = -inf if is_max else inf
+        best_move = None
+        self.expandedNodes = 0
+
+        for move in legal_moves:
+            board_idx, local_row, local_col = move
+            player = self.maxPlayer if is_max else self.minPlayer
+            self.make_move(board_idx, local_row, local_col, player)
+
+            next_board = local_row * 3 + local_col
+
+            if use_minimax:
+                val = self.minimax(self.maxDepth - 1, next_board, not is_max)
+            else:
+                val = self.alphabeta(
+                    self.maxDepth - 1, next_board, -inf, inf, not is_max
+                )
+
+            self.undo_move(board_idx, local_row, local_col)
+
+            if (is_max and val > best_val) or (not is_max and val < best_val):
+                best_val = val
+                best_move = move
+
+        return best_move, best_val, self.expandedNodes
 
     def playGamePredefinedAgent(self, maxFirst, isMinimaxOffensive, isMinimaxDefensive):
         """
@@ -175,26 +568,178 @@ class ultimateTicTacToe:
         gameBoards(list of 2d lists): list of game board positions at each move
         winner(int): 1 for maxPlayer is the winner, -1 for minPlayer is the winner, and 0 for tie.
         """
-        # YOUR CODE HERE
         bestMove = []
         bestValue = []
+        expandedNodes = []
         gameBoards = []
-        winner = 0
+        current_board_idx = self.startBoardIdx if maxFirst else None
+        current_is_max = maxFirst
+
+        # Save initial board state
+        gameBoards.append([row.copy() for row in self.board])
+
+        while True:
+            # Check game termination
+            winner = self.checkWinner()
+            if winner != 0 or not self.checkMovesLeft():
+                break
+
+            # Get best move
+            if current_is_max:  # Offensive agent's turn
+                move, val, nodes = self.get_best_move(
+                    current_board_idx, True, isMinimaxOffensive
+                )
+            else:  # Defensive agent's turn
+                move, val, nodes = self.get_best_move(
+                    current_board_idx, False, isMinimaxDefensive
+                )
+
+            if not move:
+                break  # No legal moves
+
+            # Make the move
+            board_idx, local_row, local_col = move
+            player = self.maxPlayer if current_is_max else self.minPlayer
+            self.make_move(board_idx, local_row, local_col, player)
+
+            # Update tracking variables
+            bestMove.append(move)
+            bestValue.append(val)
+            expandedNodes.append(nodes)
+            gameBoards.append([row.copy() for row in self.board])
+
+            # Determine next board from local move coordinates
+            current_board_idx = local_row * 3 + local_col
+            current_is_max = not current_is_max
+
+        winner = self.checkWinner()
         return gameBoards, bestMove, expandedNodes, bestValue, winner
+
+    def alphabeta_designed(self, depth, currBoardIdx, alpha, beta, isMax):
+        """
+        Alpha-beta implementation using the designed evaluation function.
+
+        Args:
+            depth (int): Current depth level
+            currBoardIdx (int): Current local board index
+            alpha (float): Alpha value
+            beta (float): Beta value
+            isMax (bool): True for max player, False for min player
+
+        Returns:
+            float: Best value for current player
+        """
+        self.expandedNodes += 1
+
+        winner = self.checkWinner()
+        if winner != 0:
+            return self.winnerMaxUtility if winner == 1 else self.winnerMinUtility
+        if depth == 0 or not self.checkMovesLeft():
+            return self.evaluateDesigned(isMax)
+
+        legal_moves = self.get_legal_moves(currBoardIdx)
+        if not legal_moves:
+            return 0
+
+        if isMax:
+            max_val = -inf
+            for move in legal_moves:
+                board_idx, local_row, local_col = move
+                self.make_move(board_idx, local_row, local_col, self.maxPlayer)
+                next_board = local_row * 3 + local_col
+                val = self.alphabeta_designed(depth - 1, next_board, alpha, beta, False)
+                self.undo_move(board_idx, local_row, local_col)
+
+                if val > max_val:
+                    max_val = val
+                if max_val > alpha:
+                    alpha = max_val
+                if beta <= alpha:
+                    break
+            return max_val
+        else:
+            min_val = inf
+            for move in legal_moves:
+                board_idx, local_row, local_col = move
+                self.make_move(board_idx, local_row, local_col, self.minPlayer)
+                next_board = local_row * 3 + local_col
+                val = self.alphabeta_designed(depth - 1, next_board, alpha, beta, True)
+                self.undo_move(board_idx, local_row, local_col)
+
+                if val < min_val:
+                    min_val = val
+                if min_val < beta:
+                    beta = min_val
+                if beta <= alpha:
+                    break
+            return min_val
 
     def playGameYourAgent(self):
         """
-        This function implements the processes of the game of your own agent vs efined offensive agent.
+        This function implements the processes of the game of your own agent vs predefined offensive agent.
         input args:
         output:
         bestMove(list of tuple): list of bestMove coordinates at each step
         gameBoards(list of 2d lists): list of game board positions at each move
         winner(int): 1 for maxPlayer is the winner, -1 for minPlayer is the winner, and 0 for tie.
         """
-        # YOUR CODE HERE
         bestMove = []
         gameBoards = []
-        winner = 0
+
+        # Random start conditions
+        max_first = randint(0, 1) == 1
+        self.startBoardIdx = randint(0, 8)
+        current_board_idx = self.startBoardIdx if max_first else None
+        current_is_max = max_first  # Assuming max is our agent
+
+        # Save initial state
+        gameBoards.append([row.copy() for row in self.board])
+
+        while True:
+            winner = self.checkWinner()
+            if winner != 0 or not self.checkMovesLeft():
+                break
+
+            if current_is_max:  # Our agent's turn (using designed evaluation)
+                legal_moves = self.get_legal_moves(current_board_idx)
+                best_val = -inf
+                best_move = None
+                self.expandedNodes = 0
+
+                for move in legal_moves:
+                    board_idx, local_row, local_col = move
+                    self.make_move(board_idx, local_row, local_col, self.maxPlayer)
+                    next_board = local_row * 3 + local_col
+                    val = self.alphabeta_designed(
+                        self.maxDepth - 1, next_board, -inf, inf, False
+                    )
+                    self.undo_move(board_idx, local_row, local_col)
+
+                    if val > best_val:
+                        best_val = val
+                        best_move = move
+            else:  # Predefined offensive agent's turn
+                best_move, _, _ = self.get_best_move(
+                    current_board_idx, False, False
+                )  # alpha-beta
+
+            if not best_move:
+                break
+
+            # Execute move
+            board_idx, local_row, local_col = best_move
+            player = self.maxPlayer if current_is_max else self.minPlayer
+            self.make_move(board_idx, local_row, local_col, player)
+
+            # Track game state
+            bestMove.append(best_move)
+            gameBoards.append([row.copy() for row in self.board])
+
+            # Update for next turn
+            current_board_idx = local_row * 3 + local_col
+            current_is_max = not current_is_max
+
+        winner = self.checkWinner()
         return gameBoards, bestMove, winner
 
     def playGameHuman(self):
@@ -205,22 +750,145 @@ class ultimateTicTacToe:
         gameBoards(list of 2d lists): list of game board positions at each move
         winner(int): 1 for maxPlayer is the winner, -1 for minPlayer is the winner, and 0 for tie.
         """
-        # YOUR CODE HERE
         bestMove = []
         gameBoards = []
-        winner = 0
+
+        # Initialize game
+        print("Welcome to Ultimate Tic-Tac-Toe!")
+        print(f"You are {self.minPlayer}, AI is {self.maxPlayer}")
+        max_first = randint(0, 1) == 1
+        print("AI goes first!" if max_first else "You go first!")
+
+        current_board_idx = self.startBoardIdx if max_first else None
+        current_is_max = max_first  # AI is max player
+
+        # Save initial state
+        gameBoards.append([row.copy() for row in self.board])
+
+        while True:
+            self.printGameBoard()
+            winner = self.checkWinner()
+            if winner != 0:
+                print(f"AI wins!" if winner == 1 else f"You win!")
+                break
+            if not self.checkMovesLeft():
+                print("It's a tie!")
+                break
+
+            if current_is_max:  # AI's turn
+                print("AI is thinking...")
+                legal_moves = self.get_legal_moves(current_board_idx)
+                best_val = -inf
+                best_move = None
+
+                for move in legal_moves:
+                    board_idx, local_row, local_col = move
+                    self.make_move(board_idx, local_row, local_col, self.maxPlayer)
+                    next_board = local_row * 3 + local_col
+                    val = self.alphabeta_designed(
+                        self.maxDepth - 1, next_board, -inf, inf, False
+                    )
+                    self.undo_move(board_idx, local_row, local_col)
+
+                    if val > best_val:
+                        best_val = val
+                        best_move = move
+
+                # Make AI move
+                board_idx, local_row, local_col = best_move
+                self.make_move(board_idx, local_row, local_col, self.maxPlayer)
+                print(
+                    f"AI moves to board {board_idx}, position ({local_row}, {local_col})"
+                )
+                current_board_idx = local_row * 3 + local_col
+                bestMove.append(best_move)
+            else:  # Human's turn
+                print(
+                    f"You must play in board {current_board_idx}"
+                    if current_board_idx is not None
+                    else "You can play in any board"
+                )
+                legal_moves = self.get_legal_moves(current_board_idx)
+
+                # Get valid human input
+                while True:
+                    try:
+                        board_idx = int(input("Enter board index (0-8): "))
+                        local_row = int(input("Enter row (0-2): "))
+                        local_col = int(input("Enter column (0-2): "))
+
+                        if (board_idx, local_row, local_col) in legal_moves:
+                            break
+                        print("Invalid move. Try again.")
+                    except ValueError:
+                        print("Please enter numbers only.")
+
+                # Make human move
+                self.make_move(board_idx, local_row, local_col, self.minPlayer)
+                current_board_idx = local_row * 3 + local_col
+                bestMove.append((board_idx, local_row, local_col))
+
+            # Save game state
+            gameBoards.append([row.copy() for row in self.board])
+            current_is_max = not current_is_max
+
+        winner = self.checkWinner()
         return gameBoards, bestMove, winner
 
 
 if __name__ == "__main__":
-    uttt = ultimateTicTacToe()
     # feel free to write your own test code
-    gameBoards, bestMove, expandedNodes, bestValue, winner = (
-        uttt.playGamePredefinedAgent(True, False, False)
-    )
-    if winner == 1:
-        print("The winner is maxPlayer!!!")
-    elif winner == -1:
-        print("The winner is minPlayer!!!")
-    else:
-        print("Tie. No winner:(")
+    # Game1 : offensive(minimax) vs defensive(minimax)
+    # 定义所有游戏配置
+    games = [
+        {
+            "id": 1,
+            "maxFirst": True,
+            "isMinimaxOffensive": True,
+            "isMinimaxDefensive": True,
+        },
+        {
+            "id": 2,
+            "maxFirst": True,
+            "isMinimaxOffensive": True,
+            "isMinimaxDefensive": False,
+        },
+        {
+            "id": 3,
+            "maxFirst": False,
+            "isMinimaxOffensive": False,
+            "isMinimaxDefensive": True,
+        },
+        {
+            "id": 4,
+            "maxFirst": False,
+            "isMinimaxOffensive": False,
+            "isMinimaxDefensive": False,
+        },
+    ]
+
+    # 循环执行所有游戏
+    for game in games:
+        id = game["id"]
+        # 创建新的游戏实例
+        uttt = ultimateTicTacToe()
+        # 运行游戏
+        gameBoards, bestMove, expandedNodes, bestValue, winner = (
+            uttt.playGamePredefinedAgent(
+                maxFirst=game["maxFirst"],
+                isMinimaxOffensive=game["isMinimaxOffensive"],
+                isMinimaxDefensive=game["isMinimaxDefensive"],
+            )
+        )
+        # 构建游戏描述
+        offensive_algo = "minimax" if game["isMinimaxOffensive"] else "alpha-beta"
+        defensive_algo = "minimax" if game["isMinimaxDefensive"] else "alpha-beta"
+        # 打印结果
+        print(f"Game {id}:offensive({offensive_algo}) vs defensive({defensive_algo})")
+        print("final board position:")
+        uttt.printGameBoard()
+        print(f"winner: {winner}")
+        print(f"expanded nodes: {expandedNodes}")
+        print("\n" + "=" * 20 + "\n")
+
+    
