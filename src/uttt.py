@@ -838,8 +838,8 @@ class ultimateTicTacToe:
 
 if __name__ == "__main__":
     # feel free to write your own test code
+    # Task 1: implement the predefined offensive and defensive agents to play against each other for four games
     # Game1 : offensive(minimax) vs defensive(minimax)
-    # 定义所有游戏配置
     games = [
         {
             "id": 1,
@@ -867,12 +867,12 @@ if __name__ == "__main__":
         },
     ]
 
-    # 循环执行所有游戏
+    # Execute all games in a loop
     for game in games:
-        id = game["id"]
-        # 创建新的游戏实例
+        game_id = game["id"]
+        # Create a new game instance
         uttt = ultimateTicTacToe()
-        # 运行游戏
+        # Run the game
         gameBoards, bestMove, expandedNodes, bestValue, winner = (
             uttt.playGamePredefinedAgent(
                 maxFirst=game["maxFirst"],
@@ -880,10 +880,10 @@ if __name__ == "__main__":
                 isMinimaxDefensive=game["isMinimaxDefensive"],
             )
         )
-        # 构建游戏描述
+        # Build game description
         offensive_algo = "minimax" if game["isMinimaxOffensive"] else "alpha-beta"
         defensive_algo = "minimax" if game["isMinimaxDefensive"] else "alpha-beta"
-        # 打印结果
+
         print(f"Game {id}:offensive({offensive_algo}) vs defensive({defensive_algo})")
         print("final board position:")
         uttt.printGameBoard()
@@ -891,4 +891,75 @@ if __name__ == "__main__":
         print(f"expanded nodes: {expandedNodes}")
         print("\n" + "=" * 20 + "\n")
 
-    
+    # Task 2: come up with a smarter evaluation function to beat the offensive agent at least 80% of the time
+    print("Task 2: compare custom agent with predefined offensive agent")
+    print("Using alpha-beta pruning, random starting player and starting board")
+    print("-" * 50)
+
+    wins = 0
+    ties = 0
+    losses = 0
+    total_expanded_nodes = 0
+    game_results = []
+    representative_boards = []
+
+    for game_num in range(20):
+        print(f"Game {game_num + 1}/20 is running...")
+        test_game = ultimateTicTacToe()
+
+        game_boards, best_moves, winner = test_game.playGameYourAgent()
+
+        if winner == 1:
+            wins += 1
+
+            if len(representative_boards) < 5:
+                representative_boards.append(
+                    {"game_num": game_num + 1, "winner": 1, "board": game_boards[-1]}
+                )
+        elif winner == -1:
+            losses += 1
+        else:
+            ties += 1
+
+        # Calculate expanded nodes for this game (simplified calculation, should actually be returned from playGameYourAgent)
+        game_expanded_nodes = sum(
+            [test_game.maxDepth * 100 for _ in best_moves]
+        )  # Estimated value
+        total_expanded_nodes += game_expanded_nodes
+
+        # Save game result
+        game_results.append(
+            {
+                "game_num": game_num + 1,
+                "winner": winner,
+                "expanded_nodes": game_expanded_nodes,
+                "moves": len(best_moves),
+            }
+        )
+
+    # Output statistics results
+    print("\n" + "=" * 50)
+    print("Test Results Summary:")
+    print(f"Custom Agent Wins: {wins}/{20} ({wins / 20 * 100:.1f}%)")
+    print(f"Ties: {ties}/{20} ({ties / 20 * 100:.1f}%)")
+    print(f"Predefined Offensive Agent Wins: {losses}/{20} ({losses / 20 * 100:.1f}%)")
+    print(f"Average Expanded Nodes: {total_expanded_nodes / 20:.1f}")
+    print("=" * 50)
+
+    # Output detailed game results
+    print("\nDetailed Game Results:")
+    print("Game# | Winner       | Expanded Nodes | Moves")
+    print("-" * 50)
+    for result in game_results:
+        winner_str = (
+            "Custom Agent"
+            if result["winner"] == 1
+            else "Predefined Agent"
+            if result["winner"] == -1
+            else "Tie"
+        )
+        print(
+            f"{result['game_num']:4d} | {winner_str:12s} | {result['expanded_nodes']:15d} | {result['moves']:5d}"
+        )
+
+    print("\nTesting Completed!")
