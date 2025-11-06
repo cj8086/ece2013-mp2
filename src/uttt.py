@@ -231,7 +231,7 @@ class ultimateTicTacToe:
         output:
         score(float): estimated utility score for maxPlayer or minPlayer
         """
-        # 检查游戏是否已结束
+
         winner = self.checkWinner()
         if winner == 1:
             return 10000
@@ -927,8 +927,9 @@ if __name__ == "__main__":
     game_results = []
     representative_boards = []
 
-    for game_num in range(20):
-        print(f"Game {game_num + 1}/20 is running...")
+    NUM_ROUNDS = 50
+    for game_num in range(NUM_ROUNDS):
+        print(f"Game {game_num + 1}/{NUM_ROUNDS} is running...")
         test_game = ultimateTicTacToe()
 
         game_boards, best_moves, winner = test_game.playGameYourAgent()
@@ -964,10 +965,12 @@ if __name__ == "__main__":
     # Output statistics results
     print("\n" + "=" * 50)
     print("Test Results Summary:")
-    print(f"Custom Agent Wins: {wins}/{20} ({wins / 20 * 100:.1f}%)")
-    print(f"Ties: {ties}/{20} ({ties / 20 * 100:.1f}%)")
-    print(f"Predefined Offensive Agent Wins: {losses}/{20} ({losses / 20 * 100:.1f}%)")
-    print(f"Average Expanded Nodes: {total_expanded_nodes / 20:.1f}")
+    print(f"Custom Agent Wins: {wins}/{NUM_ROUNDS} ({wins / NUM_ROUNDS * 100:.1f}%)")
+    print(f"Ties: {ties}/{NUM_ROUNDS} ({ties / NUM_ROUNDS * 100:.1f}%)")
+    print(
+        f"Predefined Offensive Agent Wins: {losses}/{NUM_ROUNDS} ({losses / NUM_ROUNDS * 100:.1f}%)"
+    )
+    print(f"Average Expanded Nodes: {total_expanded_nodes / NUM_ROUNDS:.1f}")
     print("=" * 50)
 
     # Output detailed game results
