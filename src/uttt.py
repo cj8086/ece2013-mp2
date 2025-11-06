@@ -231,72 +231,96 @@ class ultimateTicTacToe:
         output:
         score(float): estimated utility score for maxPlayer or minPlayer
         """
-        # Enhanced evaluation with improved defensive capabilities and position control
-        player = self.maxPlayer if isMax else self.minPlayer
-        opponent = self.minPlayer if isMax else self.maxPlayer
+        # 检查游戏是否已结束
+        winner = self.checkWinner()
+        if winner == 1:
+            return 10000
+        elif winner == -1:
+            return -10000
+
         score = 0
+        counter_500 = 0
+        counter_100 = 0
 
-        # Check for immediate win (higher priority)
-        for idx in range(9):
-            winner = self.check_local_winner(idx)
-            if winner == self.maxPlayer:
-                return 20000 if isMax else -20000
-            if winner == self.minPlayer:
-                return -20000 if isMax else 20000
+        curr_player = self.maxPlayer if isMax else self.minPlayer
+        opponent_player = self.minPlayer if isMax else self.maxPlayer
 
-        # Offensive and defensive factors
-        offensive_two = 0
-        defensive_blocks = 0
-        center_control = 0
-        edge_control = 0
-
-        lines = [
-            [(0, 0), (0, 1), (0, 2)],
-            [(1, 0), (1, 1), (1, 2)],
-            [(2, 0), (2, 1), (2, 2)],
-            [(0, 0), (1, 0), (2, 0)],
-            [(0, 1), (1, 1), (2, 1)],
-            [(0, 2), (1, 2), (2, 2)],
-            [(0, 0), (1, 1), (2, 2)],
-            [(0, 2), (1, 1), (2, 0)],
-        ]
-
+        # check the lines, columns, and diagonals of all local boards
         for board_idx in range(9):
-            local = self.get_local_board(board_idx)
+            row_start, col_start = self.globalIdx[board_idx]
 
-            # Check lines for offensive and defensive opportunities
+            lines = []
+            # rows
+            for r in range(3):
+                lines.append(
+                    [
+                        (row_start + r, col_start),
+                        (row_start + r, col_start + 1),
+                        (row_start + r, col_start + 2),
+                    ]
+                )
+
+            # columns
+            for c in range(3):
+                lines.append(
+                    [
+                        (row_start, col_start + c),
+                        (row_start + 1, col_start + c),
+                        (row_start + 2, col_start + c),
+                    ]
+                )
+
+            # diagonals
+            lines.append(
+                [
+                    (row_start, col_start),
+                    (row_start + 1, col_start + 1),
+                    (row_start + 2, col_start + 2),
+                ]
+            )
+            lines.append(
+                [
+                    (row_start, col_start + 2),
+                    (row_start + 1, col_start + 1),
+                    (row_start + 2, col_start),
+                ]
+            )
+
+            # check each line
             for line in lines:
-                cells = [local[r][c] for r, c in line]
+                cells = [self.board[r][c] for r, c in line]
 
-                # Offensive two-in-a-row
-                if cells.count(player) == 2 and cells.count("_") == 1:
-                    offensive_two += 1
+                # check if there are two current player's pieces and one empty space
+                if cells.count(curr_player) == 2 and cells.count("_") == 1:
+                    counter_500 += 1
+                # check if there are two opponent's pieces and one current player's piece
+                elif (
+                    cells.count(opponent_player) == 2 and cells.count(curr_player) == 1
+                ):
+                    counter_100 += 1
 
-                # Defensive blocks (higher priority than offense)
-                if cells.count(opponent) == 2 and cells.count("_") == 1:
-                    defensive_blocks += 1
-
-            # Center control (important strategic positions)
-            if local[1][1] == player:
-                center_control += 1
-
-            # Edge control (secondary strategic positions)
-            edges = [(0, 1), (1, 0), (1, 2), (2, 1)]
-            for r, c in edges:
-                if local[r][c] == player:
-                    edge_control += 1
-
-        # Weight assignment with defensive priority
+        # calculate the score based on the current player
         if isMax:
-            score += defensive_blocks * 700  # Higher weight to blocking
-            score += offensive_two * 500
-            score += center_control * 60
-            score += edge_control * 30
+            score += 500 * counter_500 + 100 * counter_100
         else:
-            score -= defensive_blocks * 700
-            score -= offensive_two * 500
-            score -= center_control * 60
-            score -= edge_control * 30
+            score -= 100 * counter_500 + 500 * counter_100
+
+        # calculate the score based on the corner positions
+        for board_idx in range(9):
+            row_start, col_start = self.globalIdx[board_idx]
+            # four corner positions
+            corners = [
+                (row_start, col_start),
+                (row_start + 2, col_start),
+                (row_start, col_start + 2),
+                (row_start + 2, col_start + 2),
+            ]
+
+            for r, c in corners:
+                if self.board[r][c] == self.maxPlayer:
+                    score += 30
+                elif self.board[r][c] == self.minPlayer:
+                    score -= 30
 
         return score
 
