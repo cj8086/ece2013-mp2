@@ -28,8 +28,8 @@ The rules for the local board are the same as regular 3x3 tic-tac-toe. Ultimate 
 It's strongly recommended that students use the [online tool](http://ultimatetictactoe.creativitygames.net/) to play the game to fully understand the rules. For this online tool, remember to select "First Tile Wins" at top left corner from the dropdown list. The following is an example picture of the ultimate tic-tac-toe game.
 
 ### Requirements
-The global game board has 9 local boards with 81 available spots. The coordinate of each empty spot is the row and the column number starting with 0. Each local board has an index starting at 0. The
-first row of local boards has index from 0 to 2, the second row of local boards have index from 3-5, and so on.
+The global game board has 9 local boards with 81 available spots. The coordinate of each empty spot is the row and the column number starting with 0. Each local board has an index starting at 0. The first row of local boards has index from 0 to 2, the second row of local boards have index from 3-5, and so on.
+
 For this part of the assignment, you will first implement the predefined offensive agent and the predefined defensive agent to play against each other. In the provided skeleton code, the maxPlayer is the offensive agent, and the minPlayer is the defensive agent. The game always starts at the central local board (index 4). The evaluation function for each predefined agent is prioritized to three levels. If the higher level of evaluation rules is applied, then the lower level of evaluation rules won't be used. For example, if the second rule is applicable, then the third rule won't be used. Minimax or alpha-beta search always search the local board row by row from top left corner to bottom right corner. The search depth has maximum three levels, including current player, opposing player, and current player again. Then evaluate the resulting board position after the third level search. If the evaluation function returns two terminal states with the same value, choose whichever of the two moves comes first in this raster search order.
 
 **Predefined offensive agent**:
@@ -43,7 +43,7 @@ For this part of the assignment, you will first implement the predefined offensi
 - Third rule: For each corner taken by defensive agent, decrement the utility score by 30. 
 
 You tasks are the following:
-- First implement the predefined offensive and defensive agents to play against each other for four games: offensive(minimax) vs defensive(minimax), offensive(minimax) vs defensive(alpha-beta), offensive(alpha-beta) vs defensive(minimax), and offensive(alpha-  beta) vs defensive(alpha-beta). In the first two games, maxPlayer goes first, while in the rest of the games, minPlayer goes first. Report the final game board positions, number of expanded nodes, and the final winner for each game.
+- First implement the predefined offensive and defensive agents to play against each other for four games: offensive(minimax) vs defensive(minimax), offensive(minimax) vs defensive(alpha-beta), offensive(alpha-beta) vs defensive(minimax), and offensive(alpha-beta) vs defensive(alpha-beta). In the first two games, maxPlayer goes first, while in the rest of the games, minPlayer goes first. Report the final game board positions, number of expanded nodes, and the final winner for each game.
 - Then come up with a smarter evaluation function to beat the offensive agent at least 80% of the time. Play the game with alpha-beta pruning for both agents for at least 20 times, with both the starting local board index and the starting player set randomly. In your report, explain your formulation, and the advantages of your evaluation function. Report the percentage of winning time and number of expanded nodes for each game. Report 3-5 representative final game boards that show the advantage of your evaluation function vs predefined offensive evaluation function.
 - Let a human play with your own defined evaluation function for at least 10 games. Report 3-5 representative final game boards that show the advantages or disadvantages of your evaluation function. Discuss the results and findings. Do human always win over the agent? If so, what does the evaluation function fails to do?
 
@@ -61,10 +61,10 @@ For part 2.1, you are provided the following:
 For part 2.2, you are provided the following: uttt.py
 
 This is the only python file you need to modify to get your code running. The doc strings in the python file explain the purpose of each function.
-- evaluatePredefined() : This function implements the evaluation function for ultimate tic tac toe for predefined agent.
-- evaluateDesigned() : This function implements your own evaluation function.
-- checkMovesLeft() : This function checks if there is any legal move remains on the board.
-- checkWinner() : This function checks if any player wins the game.
+- evaluatePredefined(): This function implements the evaluation function for ultimate tic tac toe for predefined agent.
+- evaluateDesigned(): This function implements your own evaluation function.
+- checkMovesLeft(): This function checks if there is any legal move remains on the board.
+- checkWinner(): This function checks if any player wins the game.
 - alphabeta(): This function implements alpha-beta pruning algorithm for ultimate tic-tac-toe.
 - minimax(): This function implements minimax algorithm for ultimate tic-tac-toe.
 - playGamePredfinedAgent(): This function implements the game of predefined agents play against each other.
